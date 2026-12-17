@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>플레이리스트 업로더</title><script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;line-height:1.5}button{font-size:16px;padding:10px 18px;cursor:pointer}input{width:100%;padding:8px;box-sizing:border-box}#log{background:#111;color:#ddd;padding:12px;height:220px;overflow:auto;font-size:12px;white-space:pre-wrap}img{max-width:220px}#bar{height:10px;background:#eee}#fill{height:100%;width:0;background:#2a7}</style></head>
+<body><h1>플레이리스트 업로더</h1><div id="info">데이터를 기다리는 중입니다. 생성기에서 곡 목록을 넘겨 열어주세요.</div>
+<p><label>Google 클라이언트 ID <span id="cidState"></span></label><input id="cid" placeholder="숫자-문자열.apps.googleusercontent.com (대충 붙여넣어도 됩니다)"></p>
+<p><button id="go">Google 동의하고 업로드</button> <button id="copyLog">진단 로그 복사</button></p>
+<div id="bar"><div id="fill"></div></div><p id="status"></p><div id="result"></div><h3>진단 로그</h3><div id="log"></div>
+<script>
+const $=id=>document.getElementById(id);const logEl=$('log');
+function log(m){const t=new Date().toLocaleTimeString('ko-KR');logEl.textContent+=`[${t}] ${m}\n`;logEl.scrollTop=logEl.scrollHeight}
+let data=null;
+try{const h=location.hash.match(/data=([A-Za-z0-9\-_]+)/);if(h){const b=h[1].replace(/-/g,'+').replace(/_/g,'/');data=JSON.parse(decodeURIComponent(escape(atob(b))))}}catch(e){log('데이터 파싱 오류: '+e.message)}
+if(data){$('info').innerHTML=`<h2></h2>${data.coverUrl?`<img src="${data.coverUrl}">`:''}<p>${(data.videoIds||[]).length}곡 · ${data.privacy||'public'}</p><ol>${(data.tracks||[]).map(t=>`<li>${typeof t==='string'?t:((t.artist?t.artist+' - ':'')+(t.title||''))}</li>`).join('')}</ol>`;
+$('info').querySelector('h2').textContent=data.title||'플레이리스트';log(`데이터 수신: ${data.title} ${(data.videoIds||[]).length}곡`)}
+function parseCid(v){const m=(v||'').match(/[\w-]+\.apps\.googleusercontent\.com/);return m?m[0]:''}
+let cid=localStorage.getItem('ytClientId')||'';
+function showCid(){$('cidState').textContent=cid?`(저장됨 ${cid.slice(0,4)}••••${cid.slice(-6)})`:'';$('cid').value=''}
+showCid();
+$('cid').addEventListener('change',()=>{const p=parseCid($('cid').value);if(p){cid=p;localStorage.setItem('ytClientId',cid);log('클라이언트 ID 저장됨')}showCid()});
+$('copyLog').onclick=()=>navigator.clipboard.writeText(logEl.textContent).then(()=>$('copyLog').textContent='복사됨 ✓');
+async function api(token,path,body){const r=await fetch('https://youtube.googleapis.com/youtube/v3/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(r.status+' '+JSON.stringify(j).slice(0,200));return j}
+$('go').onclick=()=>{
+ if(!data||!data.videoIds||!data.videoIds.length){log('업로드할 데이터가 없습니다');return}
+ const typed=parseCid($('cid').value);if(typed){cid=typed;localStorage.setItem('ytClientId',cid);showCid()}
+ if(!cid){log('클라이언트 ID를 먼저 넣어주세요');return}
+ if(!window.google||!google.accounts){log('Google 스크립트 로드 전입니다. 잠시 후 다시 눌러주세요');return}
+ log('[동의] 팝업 요청');
+ const client=google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/youtube.force-ssl',
+  callback:async resp=>{if(resp.error){log('[동의] 오류: '+resp.error);return}log('[동의] 완료, 업로드 시작');await upload(resp.access_token)},
+  error_callback:e=>log('[동의] 팝업 오류: '+(e.type||JSON.stringify(e)))});
+ client.requestAccessToken();
+};
+async function upload(token){
+ try{
+  const pl=await api(token,'playlists?part=snippet,status',{snippet:{title:data.title,description:(data.description||'').slice(0,4900)},status:{privacyStatus:data.privacy||'public'}});
+  log('[생성] 플레이리스트 '+pl.id);
+  let ok=0;const ids=data.videoIds;
+  for(let i=0;i<ids.length;i++){
+   for(let a=0;a<4;a++){try{await api(token,'playlistItems?part=snippet',{snippet:{playlistId:pl.id,resourceId:{kind:'youtube#video',videoId:ids[i]}}});ok++;break}
+    catch(e){log(`[곡 추가] ${i+1}번째 실패(${a+1}회): ${e.message}`);await new Promise(r=>setTimeout(r,1500*(a+1)))}}
+   $('status').textContent=`업로드 중 ${i+1}/${ids.length}곡 (성공 ${ok})`;$('fill').style.width=((i+1)/ids.length*100)+'%';
+   await new Promise(r=>setTimeout(r,800));
+  }
+  const url='https://music.youtube.com/playlist?list='+pl.id;
+  $('status').textContent=`완료 ${ok}/${ids.length}곡`;$('result').innerHTML=`<a href="${url}" target="_blank">${url}</a>`;log('[완료] '+url);
+ }catch(e){log('[오류] '+e.message)}
+}
+log('페이지 준비됨, origin: '+location.origin);
+</script></body></html>
