@@ -13,7 +13,7 @@ try{const h=location.hash.match(/data=([A-Za-z0-9\-_]+)/);if(h){const b=h[1].rep
 if(data){$('info').innerHTML=`<h2></h2>${data.coverUrl?`<img src="${data.coverUrl}">`:''}<p>${(data.videoIds||[]).length}곡 · ${data.privacy||'public'}</p><ol>${(data.tracks||[]).map(t=>`<li>${typeof t==='string'?t:((t.artist?t.artist+' - ':'')+(t.title||''))}</li>`).join('')}</ol>`;
 $('info').querySelector('h2').textContent=data.title||'플레이리스트';log(`데이터 수신: ${data.title} ${(data.videoIds||[]).length}곡`)}
 function parseCid(v){const m=(v||'').match(/[\w-]+\.apps\.googleusercontent\.com/);return m?m[0]:''}
-let cid=localStorage.getItem('ytClientId')||'';
+let cid=localStorage.getItem('ytClientId')||'770242430047-3u4lrna1n044mforkdf5bpt6s78r07hp.apps.googleusercontent.com';
 function showCid(){$('cidState').textContent=cid?`(저장됨 ${cid.slice(0,4)}••••${cid.slice(-6)})`:'';$('cid').value=''}
 showCid();
 $('cid').addEventListener('change',()=>{const p=parseCid($('cid').value);if(p){cid=p;localStorage.setItem('ytClientId',cid);log('클라이언트 ID 저장됨')}showCid()});
