@@ -10,7 +10,7 @@ const $=id=>document.getElementById(id);const logEl=$('log');
 function log(m){const t=new Date().toLocaleTimeString('ko-KR');logEl.textContent+=`[${t}] ${m}\n`;logEl.scrollTop=logEl.scrollHeight}
 let data=null;
 try{const h=location.hash.match(/data=([A-Za-z0-9\-_]+)/);if(h){const b=h[1].replace(/-/g,'+').replace(/_/g,'/');data=JSON.parse(decodeURIComponent(escape(atob(b))))}}catch(e){log('데이터 파싱 오류: '+e.message)}
-if(data){$('info').innerHTML=`<h2></h2>${data.coverUrl?`<img src="${data.coverUrl}">`:''}<p>${(data.videoIds||[]).length}곡 · ${data.privacy||'public'}</p><ol>${(data.tracks||[]).map(t=>`<li>${typeof t==='string'?t:((t.artist?t.artist+' - ':'')+(t.title||''))}</li>`).join('')}</ol>`;
+if(data){$('info').innerHTML=`<h2></h2>${data.coverUrl?`<img src="${data.coverUrl}">`:''}<p>${(data.videoIds||[]).length}곡 · ${data.privacy||'public'}</p><p>체크를 풀면 그 곡은 빼고 올립니다. 곡명을 누르면 매칭된 영상을 확인할 수 있습니다.</p><ol>${(data.tracks||[]).map((t,i)=>{const vid=(data.videoIds||[])[i];const name=typeof t==='string'?t:((t.artist?t.artist+' - ':'')+(t.title||''));return `<li><label><input type=checkbox class=inc data-i=${i} checked> ${vid?`<a href=https://music.youtube.com/watch?v=${vid} target=_blank>${name}</a>`:name}</label></li>`}).join('')}</ol>`;
 $('info').querySelector('h2').textContent=data.title||'플레이리스트';log(`데이터 수신: ${data.title} ${(data.videoIds||[]).length}곡`)}
 function parseCid(v){const m=(v||'').match(/[\w-]+\.apps\.googleusercontent\.com/);return m?m[0]:''}
 let cid=localStorage.getItem('ytClientId')||'770242430047-3u4lrna1n044mforkdf5bpt6s78r07hp.apps.googleusercontent.com';
@@ -34,7 +34,7 @@ async function upload(token){
  try{
   const pl=await api(token,'playlists?part=snippet,status',{snippet:{title:data.title,description:(data.description||'').slice(0,4900)},status:{privacyStatus:data.privacy||'public'}});
   log('[생성] 플레이리스트 '+pl.id);
-  let ok=0;const ids=data.videoIds;
+  let ok=0;const inc=[...document.querySelectorAll('.inc')].filter(c=>c.checked).map(c=>+c.dataset.i);const ids=inc.length?inc.map(i=>data.videoIds[i]):data.videoIds;log('[업로드] 선택 '+ids.length+'곡');
   for(let i=0;i<ids.length;i++){
    for(let a=0;a<4;a++){try{await api(token,'playlistItems?part=snippet',{snippet:{playlistId:pl.id,resourceId:{kind:'youtube#video',videoId:ids[i]}}});ok++;break}
     catch(e){log(`[곡 추가] ${i+1}번째 실패(${a+1}회): ${e.message}`);await new Promise(r=>setTimeout(r,1500*(a+1)))}}
