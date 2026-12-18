@@ -4,7 +4,7 @@
 <body><h1>플레이리스트 업로더</h1><div id="info">데이터를 기다리는 중입니다. 생성기에서 곡 목록을 넘겨 열어주세요.</div>
 <p><label>Google 클라이언트 ID <span id="cidState"></span></label><input id="cid" placeholder="숫자-문자열.apps.googleusercontent.com (대충 붙여넣어도 됩니다)"></p>
 <p><button id="go">Google 동의하고 업로드</button> <button id="copyLog">진단 로그 복사</button></p>
-<div id="bar"><div id="fill"></div></div><p id="status"></p><div id="result"></div><h3>진단 로그</h3><div id="log"></div>
+<div id="bar"><div id="fill"></div></div><p id="status"></p><div id="result"></div><details><summary>진단 로그</summary><div id="log"></div></details>
 <script>
 const $=id=>document.getElementById(id);const logEl=$('log');
 function log(m){const t=new Date().toLocaleTimeString('ko-KR');logEl.textContent+=`[${t}] ${m}\n`;logEl.scrollTop=logEl.scrollHeight}
